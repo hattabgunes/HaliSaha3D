@@ -1,0 +1,60 @@
+name: Build & Release Windows EXE
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Godot 4.8 & Export Templates
+        run: |
+          mkdir -p /tmp/godot
+          cd /tmp/godot
+          curl -fSL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          chmod +x Godot_v4.8-stable_linux.x86_64
+
+          curl -fSL -o templates.tpz "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.8.stable"
+          unzip -q -j templates.tpz -d "$HOME/.local/share/godot/export_templates/4.8.stable"
+          ls -la "$HOME/.local/share/godot/export_templates/4.8.stable"
+
+      - name: Import & Export Windows Release EXE
+        run: |
+          mkdir -p build
+          /tmp/godot/Godot_v4.8-stable_linux.x86_64 --headless --import || true
+          /tmp/godot/Godot_v4.8-stable_linux.x86_64 --headless --verbose --export-release "Windows Desktop" build/HaliSaha3D.exe
+          ls -lh build/
+
+      - name: Package HaliSaha3D-Windows.zip
+        run: |
+          cp README.md build/NASIL_OYNANIR.txt
+          cd build
+          zip -r ../HaliSaha3D-Windows.zip HaliSaha3D.exe NASIL_OYNANIR.txt
+          ls -lh ../HaliSaha3D-Windows.zip
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.0' }}
+          name: "HaliSaha 3D — Windows Sürümü (${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.0' }})"
+          body: |
+            ## HaliSaha 3D — Pro Arena (Windows 64-bit)
+            Godot kurulumu gerekmeden doğrudan oynayabileceğiniz tek dosya Windows sürümü!
+
+            ### Nasıl Oynanır?
+            1. `HaliSaha3D-Windows.zip` dosyasını indirin ve bir klasöre çıkarın.
+            2. `HaliSaha3D.exe` dosyasına çift tıklayıp oyuna girin!
+            3. **14'lü (7v7)**, **10'lu (5v5)** veya **1v1** IP odalarında arkadaşlarınızla oynayın, kendi 3D futbolcunuzu oluşturun veya 11v11 milli/lig maçlarına çıkın.
+          files: HaliSaha3D-Windows.zip
+          make_latest: true
